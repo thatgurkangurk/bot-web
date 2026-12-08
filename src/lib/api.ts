@@ -47,7 +47,7 @@ export async function parseErrorResponse(response: Response): Promise<string> {
 	return `request failed (${response.status} ${response.statusText.toLowerCase()})`;
 }
 
-export async function fetchZod<TSchema extends z.ZodTypeAny>(
+export async function fetchZod<TSchema extends z.ZodType>(
 	url: string,
 	schema: TSchema,
 	init?: RequestInit

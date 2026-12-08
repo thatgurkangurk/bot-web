@@ -22,6 +22,7 @@
 
 	const navItems = [
 		{ name: "home", href: homeHref, lockedWhenMissing: false },
+		{ name: "message", href: resolve("/plugins/message"), lockedWhenMissing: true },
 		{ name: "8ball", href: resolve("/plugins/8ball"), lockedWhenMissing: true },
 		{ name: "polls", href: resolve("/plugins/polls"), lockedWhenMissing: true },
 	];
