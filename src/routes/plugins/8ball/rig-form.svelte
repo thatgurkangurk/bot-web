@@ -1,7 +1,10 @@
 <script lang="ts">
 	import Notice from "#lib/components/notice.svelte";
+	import type { GuildItem } from "#lib/state.svelte.js";
 
 	interface Props {
+		guilds: GuildItem[];
+		guildsLoading: boolean;
 		guildId: string;
 		answer: string;
 		extraAnswersText: string;
@@ -11,12 +14,15 @@
 		clearing: boolean;
 		disabled: boolean;
 		formError: string | null;
+		onRefreshGuilds: () => void;
 		onLoad: () => void;
 		onSubmit: () => void;
 		onClear: () => void;
 	}
 
 	let {
+		guilds,
+		guildsLoading,
 		guildId = $bindable(),
 		answer = $bindable(),
 		extraAnswersText = $bindable(),
@@ -26,6 +32,7 @@
 		clearing,
 		disabled,
 		formError,
+		onRefreshGuilds,
 		onLoad,
 		onSubmit,
 		onClear,
@@ -42,21 +49,44 @@
 	class="flex flex-col gap-4 rounded-lg border border-neutral-800 bg-neutral-900/60 p-4"
 >
 	<div class="flex flex-col gap-1.5">
-		<label for="guild-id" class="text-xs font-medium text-neutral-300">server id</label>
+		<div class="flex items-center justify-between gap-2">
+			<label for="guild-select" class="text-xs font-medium text-neutral-300">server</label>
+			<button
+				type="button"
+				onclick={onRefreshGuilds}
+				disabled={guildsLoading || disabled}
+				class="text-[11px] text-neutral-400 hover:text-neutral-200 disabled:opacity-50"
+			>
+				{guildsLoading ? "syncing..." : "refresh servers"}
+			</button>
+		</div>
+
 		<div class="flex gap-1.5">
-			<input
-				id="guild-id"
-				type="text"
-				inputmode="numeric"
-				placeholder="123456789012345678"
+			<select
+				id="guild-select"
 				bind:value={guildId}
 				required
-				class="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-xs text-neutral-100 placeholder:text-neutral-500"
-			/>
+				disabled={disabled || (guildsLoading && guilds.length === 0)}
+				class="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-xs text-neutral-100 disabled:opacity-50"
+			>
+				{#if guilds.length === 0}
+					<option value="">
+						{guildsLoading ? "loading servers..." : "no servers found"}
+					</option>
+				{:else}
+					<option value="" disabled>pick a server...</option>
+					{#each guilds as guild (guild.id)}
+						<option value={guild.id}>
+							{guild.name.toLowerCase()}{guild.owner ? " (owner)" : ""}
+						</option>
+					{/each}
+				{/if}
+			</select>
+
 			<button
 				type="button"
 				onclick={onLoad}
-				disabled={loadingQueue || disabled}
+				disabled={loadingQueue || disabled || !guildId}
 				class="rounded border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-xs font-medium text-neutral-100 hover:bg-neutral-700 disabled:opacity-50"
 			>
 				{loadingQueue ? "..." : "load"}
@@ -100,7 +130,7 @@
 	<div class="flex flex-wrap items-center gap-2">
 		<button
 			type="submit"
-			disabled={submitting || pendingCount === 0 || disabled}
+			disabled={submitting || pendingCount === 0 || disabled || !guildId}
 			class="rounded border border-neutral-600 bg-neutral-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
 		>
 			{submitting ? "queueing..." : pendingCount > 0 ? `queue (${pendingCount})` : "queue"}
@@ -108,7 +138,7 @@
 		<button
 			type="button"
 			onclick={onClear}
-			disabled={clearing || disabled}
+			disabled={clearing || disabled || !guildId}
 			class="rounded border border-red-900/70 bg-red-950/50 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-950 disabled:opacity-50"
 		>
 			{clearing ? "clearing..." : "clear queue"}

@@ -4,11 +4,12 @@
 
 	interface Props {
 		poll: PollStatus;
+		guildName?: string;
 		formatTime: (iso: string) => string;
 		onClose: () => void;
 	}
 
-	let { poll, formatTime, onClose }: Props = $props();
+	let { poll, guildName, formatTime, onClose }: Props = $props();
 
 	let totalVotes = $derived(poll.yes_votes + poll.no_votes);
 </script>
@@ -40,6 +41,9 @@
 	</div>
 
 	<div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-400">
+		{#if guildName}
+			<span>in {guildName.toLowerCase()}</span>
+		{/if}
 		<span>by {poll.author_name.toLowerCase()}</span>
 		<span>status: {poll.is_closed ? "closed" : "open"}</span>
 		<span>ends {formatTime(poll.end_time)}</span>

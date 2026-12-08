@@ -5,12 +5,13 @@
 		queue: string[];
 		activeGuildId: string | null;
 		loading: boolean;
+		label?: string;
 	}
 
-	let { queue, activeGuildId, loading }: Props = $props();
+	let { queue, activeGuildId, loading, label }: Props = $props();
 
 	let meta = $derived(
-		activeGuildId ? `${queue.length} · server ${activeGuildId}` : `${queue.length}`
+		label ?? (activeGuildId ? `${queue.length} · server ${activeGuildId}` : `${queue.length}`)
 	);
 </script>
 

@@ -21,14 +21,9 @@
 		cleared: z.boolean(),
 	});
 
-	const GuildIdSchema = z
-		.string()
-		.trim()
-		.regex(/^\d+$/, "server id needs to be a numeric discord id");
-
 	const RigEightBallInputSchema = z
 		.object({
-			guildId: GuildIdSchema,
+			guildId: z.string().min(1, "pick a server first"),
 			answer: z.string().trim(),
 			extraAnswersText: z.string(),
 		})
@@ -67,7 +62,7 @@
 			.filter((line) => line.length > 0);
 	}
 
-	let guildIdInput = $state(readSavedGuildId());
+	let selectedGuildId = $state(readSavedGuildId());
 	let answerInput = $state("");
 	let extraAnswersText = $state("");
 
@@ -76,19 +71,12 @@
 	let statusMessage = $state<string | null>(null);
 	let formError = $state<string | null>(null);
 
-	let hasUrl = $derived(Boolean(appState.url.trim()));
-	let pendingCount = $derived(
-		(answerInput.trim().length > 0 ? 1 : 0) + parseExtraAnswers(extraAnswersText).length
-	);
-
 	const queueResource = resource(
-		[() => appState.url.trim(), () => guildIdInput.trim()],
-		async ([baseUrl, rawGuildId], _, { signal }) => {
-			if (!baseUrl) return null;
-			const parsed = GuildIdSchema.safeParse(rawGuildId);
-			if (!parsed.success) return null;
+		[() => appState.url.trim(), () => selectedGuildId],
+		async ([baseUrl, guildId], _, { signal }) => {
+			if (!baseUrl || !guildId) return null;
 
-			const url = buildApiUrl(baseUrl, `/plugins/8ball/rig/${encodeURIComponent(parsed.data)}`);
+			const url = buildApiUrl(baseUrl, `/plugins/8ball/rig/${encodeURIComponent(guildId)}`);
 			const data = await fetchZod(url, RiggedQueueResponseSchema, {
 				method: "GET",
 				headers: authHeaders(appState.token, false),
@@ -96,30 +84,45 @@
 			});
 			saveLastGuildId(data.guild_id);
 			return data;
-		},
-		{ debounce: 250 }
+		}
 	);
 
+	let hasUrl = $derived(Boolean(appState.url.trim()));
+	let pendingCount = $derived(
+		(answerInput.trim().length > 0 ? 1 : 0) + parseExtraAnswers(extraAnswersText).length
+	);
 	let queue = $derived(queueResource.current?.answers ?? []);
 	let activeGuildId = $derived(queueResource.current?.guild_id ?? null);
+	let selectedGuild = $derived(appState.guilds.find((g) => g.id === selectedGuildId) ?? null);
+	let queueLabel = $derived(
+		selectedGuild
+			? `${queue.length} · ${selectedGuild.name.toLowerCase()}`
+			: activeGuildId
+				? `${queue.length} · server ${activeGuildId}`
+				: `${queue.length}`
+	);
 	let activeError = $derived(
 		!hasUrl
 			? "set a server url in settings first"
-			: queueResource.error
-				? queueResource.error.message.toLowerCase()
-				: null
+			: appState.guildsError
+				? appState.guildsError
+				: queueResource.error
+					? queueResource.error.message.toLowerCase()
+					: null
 	);
+
+	$effect(() => {
+		if (appState.guilds.length === 0) return;
+		const exists = appState.guilds.some((g) => g.id === selectedGuildId);
+		if (!exists) {
+			selectedGuildId = appState.guilds[0].id;
+		}
+	});
 
 	async function handleLoad() {
 		statusMessage = null;
 		formError = null;
-		if (!hasUrl) return;
-
-		const parsedGuild = GuildIdSchema.safeParse(guildIdInput);
-		if (!parsedGuild.success) {
-			formError = parsedGuild.error.issues[0]?.message ?? "invalid server id";
-			return;
-		}
+		if (!hasUrl || !selectedGuildId) return;
 
 		const data = await queueResource.refetch();
 		if (data) {
@@ -133,7 +136,7 @@
 		if (!hasUrl) return;
 
 		const parsedInput = RigEightBallInputSchema.safeParse({
-			guildId: guildIdInput,
+			guildId: selectedGuildId,
 			answer: answerInput,
 			extraAnswersText,
 		});
@@ -174,19 +177,13 @@
 	async function handleClear() {
 		statusMessage = null;
 		formError = null;
-		if (!hasUrl) return;
-
-		const parsedGuild = GuildIdSchema.safeParse(guildIdInput);
-		if (!parsedGuild.success) {
-			formError = parsedGuild.error.issues[0]?.message ?? "invalid server id";
-			return;
-		}
+		if (!hasUrl || !selectedGuildId) return;
 
 		clearing = true;
 		try {
 			const url = buildApiUrl(
 				appState.url,
-				`/plugins/8ball/rig/${encodeURIComponent(parsedGuild.data)}`
+				`/plugins/8ball/rig/${encodeURIComponent(selectedGuildId)}`
 			);
 			const parsed = await fetchZod(url, ClearRiggedResponseSchema, {
 				method: "DELETE",
@@ -216,7 +213,7 @@
 		<button
 			type="button"
 			onclick={() => void handleLoad()}
-			disabled={queueResource.loading || !guildIdInput.trim() || !hasUrl}
+			disabled={queueResource.loading || !selectedGuildId || !hasUrl}
 			class="rounded border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-xs font-medium text-neutral-100 hover:bg-neutral-700 disabled:opacity-50"
 		>
 			{queueResource.loading ? "refreshing..." : "refresh"}
@@ -224,7 +221,9 @@
 	</div>
 
 	<RigForm
-		bind:guildId={guildIdInput}
+		guilds={appState.guilds}
+		guildsLoading={appState.guildsLoading}
+		bind:guildId={selectedGuildId}
 		bind:answer={answerInput}
 		bind:extraAnswersText
 		{pendingCount}
@@ -233,6 +232,7 @@
 		{clearing}
 		disabled={!hasUrl}
 		{formError}
+		onRefreshGuilds={() => void appState.refreshGuilds()}
 		onLoad={() => void handleLoad()}
 		onSubmit={() => void handleSubmit()}
 		onClear={() => void handleClear()}
@@ -241,5 +241,5 @@
 	<Notice variant="error" message={activeError} />
 	<Notice variant="status" message={statusMessage} />
 
-	<RigQueue {queue} {activeGuildId} loading={queueResource.loading} />
+	<RigQueue {queue} {activeGuildId} label={queueLabel} loading={queueResource.loading} />
 </section>

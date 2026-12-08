@@ -4,6 +4,7 @@
 
 	interface Props {
 		polls: PollItem[];
+		guildNames: Record<string, string>;
 		filter: PollFilter;
 		selectedId: string | null;
 		loading: boolean;
@@ -12,7 +13,16 @@
 		onSelect: (messageId: string) => void;
 	}
 
-	let { polls, filter, selectedId, loading, loadingStatus, formatTime, onSelect }: Props = $props();
+	let {
+		polls,
+		guildNames,
+		filter,
+		selectedId,
+		loading,
+		loadingStatus,
+		formatTime,
+		onSelect,
+	}: Props = $props();
 </script>
 
 <SectionCard title="{filter} polls" meta={`${polls.length}`}>
@@ -26,6 +36,7 @@
 		<ul class="flex flex-col gap-2">
 			{#each polls as poll (poll.message_id)}
 				{@const isSelected = selectedId === poll.message_id}
+				{@const guildLabel = guildNames[poll.guild_id]?.toLowerCase() ?? poll.guild_id}
 				<li>
 					<button
 						type="button"
@@ -55,8 +66,8 @@
 						{/if}
 
 						<div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-500">
+							<span>{guildLabel}</span>
 							<span>id {poll.message_id}</span>
-							<span>guild {poll.guild_id}</span>
 							<span>ends {formatTime(poll.end_time)}</span>
 						</div>
 					</button>

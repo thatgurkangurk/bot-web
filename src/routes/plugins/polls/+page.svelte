@@ -17,6 +17,7 @@
 
 	const appState = getAppState();
 
+	let selectedGuildId = $state("");
 	let filter = $state<PollFilter>("active");
 	let inspectedId = $state<string | null>(null);
 	let messageIdInput = $state("");
@@ -63,9 +64,47 @@
 		}
 	);
 
+	let hasUrl = $derived(Boolean(appState.url.trim()));
+	let guildNames = $derived(Object.fromEntries(appState.guilds.map((g) => [g.id, g.name])));
+	let allPolls = $derived(pollsResource.current ?? []);
+	let filteredPolls = $derived(
+		selectedGuildId ? allPolls.filter((p) => p.guild_id === selectedGuildId) : allPolls
+	);
+	let selectedPoll = $derived(inspectedId ? (pollStatusResource.current ?? null) : null);
+	let selectedPollGuildName = $derived(
+		selectedPoll ? guildNames[selectedPoll.guild_id] : undefined
+	);
+	let activeError = $derived(
+		!hasUrl
+			? "set a server url in settings first"
+			: appState.guildsError
+				? appState.guildsError
+				: pollsResource.error
+					? pollsResource.error.message.toLowerCase()
+					: pollStatusResource.error
+						? pollStatusResource.error.message.toLowerCase()
+						: null
+	);
+
+	$effect(() => {
+		if (!selectedGuildId) return;
+		const exists = appState.guilds.some((g) => g.id === selectedGuildId);
+		if (!exists && !appState.guildsLoading) {
+			selectedGuildId = "";
+		}
+	});
+
+	function handleGuildChange(nextGuildId: string) {
+		selectedGuildId = nextGuildId;
+	}
+
+	function handleFilterChange(nextFilter: PollFilter) {
+		filter = nextFilter;
+	}
+
 	function selectPoll(rawMessageId: string) {
 		formError = null;
-		if (!appState.url.trim()) return;
+		if (!hasUrl) return;
 
 		const parsedId = MessageIdSchema.safeParse(rawMessageId);
 		if (!parsedId.success) {
@@ -76,19 +115,6 @@
 		messageIdInput = parsedId.data;
 		inspectedId = parsedId.data;
 	}
-
-	let polls = $derived(pollsResource.current ?? []);
-	let selectedPoll = $derived(inspectedId ? (pollStatusResource.current ?? null) : null);
-	let hasUrl = $derived(Boolean(appState.url.trim()));
-	let activeError = $derived(
-		!hasUrl
-			? "set a server url in settings first"
-			: pollsResource.error
-				? pollsResource.error.message.toLowerCase()
-				: pollStatusResource.error
-					? pollStatusResource.error.message.toLowerCase()
-					: null
-	);
 </script>
 
 <section class="flex max-w-3xl flex-col gap-5">
@@ -111,21 +137,25 @@
 	</div>
 
 	<PollControls
+		guilds={appState.guilds}
+		guildsLoading={appState.guildsLoading}
+		{selectedGuildId}
 		{filter}
 		bind:messageIdInput
 		loadingStatus={pollStatusResource.loading}
 		disabled={!hasUrl}
 		{formError}
-		onFilterChange={(next: PollFilter) => {
-			filter = next;
-		}}
+		onRefreshGuilds={() => void appState.refreshGuilds()}
+		onGuildChange={handleGuildChange}
+		onFilterChange={handleFilterChange}
 		onInspectSubmit={selectPoll}
 	/>
 
 	<Notice variant="error" message={activeError} />
 
 	<PollList
-		{polls}
+		polls={filteredPolls}
+		{guildNames}
 		{filter}
 		selectedId={selectedPoll?.message_id ?? null}
 		loading={pollsResource.loading}
@@ -137,6 +167,7 @@
 	{#if selectedPoll}
 		<PollBreakdown
 			poll={selectedPoll}
+			guildName={selectedPollGuildName}
 			{formatTime}
 			onClose={() => {
 				inspectedId = null;
