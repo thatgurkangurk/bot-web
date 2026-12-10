@@ -25,6 +25,7 @@
 		{ name: "message", href: resolve("/plugins/message"), lockedWhenMissing: true },
 		{ name: "8ball", href: resolve("/plugins/8ball"), lockedWhenMissing: true },
 		{ name: "polls", href: resolve("/plugins/polls"), lockedWhenMissing: true },
+		{ name: "birthdays", href: resolve("/plugins/birthdays"), lockedWhenMissing: true },
 	];
 
 	$effect(() => {
