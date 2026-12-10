@@ -42,12 +42,15 @@
 	});
 </script>
 
+
 <svelte:head>
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<meta name="theme-color" content="#0a0a0a" />
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<div class="dark min-h-screen bg-neutral-950 text-neutral-100">
-	<header class="border-b border-neutral-800 bg-neutral-900/70">
+<div class="dark min-h-dvh w-full bg-neutral-950 text-neutral-100">
+	<header class="border-b border-neutral-800 bg-neutral-900/70 pt-[env(safe-area-inset-top)]">
 		<div class="border-b border-neutral-800/80">
 			<div class="mx-auto max-w-4xl px-4 py-2">
 				<button
@@ -82,7 +85,7 @@
 		</div>
 
 		<nav aria-label="Plugins">
-			<div class="mx-auto flex max-w-4xl items-center gap-1 px-4 py-2">
+			<div class="mx-auto flex max-w-4xl items-center gap-1 overflow-x-auto px-4 py-2">
 				{#each navItems as item (item.href)}
 					{const isActive = $derived(
 						item.href === homeHref
@@ -94,7 +97,7 @@
 					{#if isLocked}
 						<span
 							aria-disabled="true"
-							class="cursor-not-allowed rounded-md px-3 py-1.5 text-sm font-medium text-neutral-600 opacity-50"
+							class="shrink-0 cursor-not-allowed rounded-md px-3 py-1.5 text-sm font-medium text-neutral-600 opacity-50"
 						>
 							{item.name}
 						</span>
@@ -102,7 +105,7 @@
 						<a
 							href={item.href}
 							aria-current={isActive ? "page" : undefined}
-							class="rounded-md px-3 py-1.5 text-sm font-medium transition-colors {isActive
+							class="shrink-0 rounded-md px-3 py-1.5 text-sm font-medium transition-colors {isActive
 								? 'bg-neutral-800 text-white'
 								: 'text-neutral-400 hover:bg-neutral-800/50 hover:text-neutral-200'}"
 						>
@@ -114,7 +117,18 @@
 		</nav>
 	</header>
 
-	<main class="mx-auto max-w-4xl px-4 py-6">
+	<main class="mx-auto max-w-4xl px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
 		{@render children()}
 	</main>
 </div>
+
+<style>
+	:global(html),
+	:global(body) {
+		min-height: 100dvh;
+		background-color: #0a0a0a; /* matches neutral-950 so rubber-band overscroll is dark */
+		color: #f5f5f5;
+		color-scheme: dark;
+	}
+</style>
+
